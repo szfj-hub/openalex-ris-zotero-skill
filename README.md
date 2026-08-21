@@ -1,0 +1,108 @@
+# OpenAlex → Citation Finder → Zotero Codex Skill
+
+这是一个可公开分享的 Codex 工作流 skill：先调用已安装的 `literature-search-openalex` 检索论文并让用户选题，再通过 [Citation Finder](https://citation-finder.vercel.app/) 获取 RIS，校验后导入本机 Zotero，最后对没有 PDF 的条目尝试“查找全文”。
+
+```text
+OpenAlex 题目/DOI
+        ↓ 用户选择
+Citation Finder 导出 RIS
+        ↓ 结构与题目校验
+用户确认 → Zotero 导入
+        ↓
+查找全文 → 下载成功 / 已存在 / 未找到 / 需人工登录
+```
+
+## 它解决什么
+
+- 不需要自建论文数据库；检索阶段使用 OpenAlex。
+- RIS 是清晰的交接点：可以在导入 Zotero 前核对题目、DOI 和记录数量。
+- 把浏览器失效、Zotero 窗口不可见、付费墙等情况写成停止条件，避免 Codex 反复乱点或误报成功。
+- 附带零依赖的 `validate_ris.py`，只读取 RIS 并输出导入预览，不修改文件。
+
+## 前置条件
+
+1. Codex Desktop，且可用 Browser/Chrome Control 与 Computer Use。
+2. Zotero Desktop 已安装；运行自动化时窗口必须恢复、可见，并位于当前 Windows 桌面。
+3. 已安装 `literature-search-openalex` skill。这个依赖没有包含在本仓库中；请从你获得该 skill 的可信来源单独安装，并自行检查其许可。
+4. Python 3.10+，仅用于本地 RIS 校验脚本。
+5. 使用 OpenAlex 前阅读 [OpenAlex API 文档与条款](https://developers.openalex.org/)。每篇论文的全文许可必须单独检查。
+
+## 安装
+
+最简单的测试方式是克隆仓库，然后直接在 Codex 中打开仓库根目录。Codex 会发现 `.agents/skills/openalex-ris-zotero`：
+
+```powershell
+git clone https://github.com/szfj-hub/openalex-ris-zotero-skill.git
+cd openalex-ris-zotero-skill
+```
+
+如果希望作为个人 skill 使用，可把整个目录复制到 `%USERPROFILE%\.agents\skills\openalex-ris-zotero`，然后重启 Codex：
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
+Copy-Item -Recurse -Force ".\.agents\skills\openalex-ris-zotero" "$env:USERPROFILE\.agents\skills\"
+```
+
+## 推荐测试提示词
+
+```text
+使用 $openalex-ris-zotero 检索 “physics-informed antenna array synthesis”，
+先返回 5 条让我选择。选定后使用 Citation Finder 导出并校验 RIS；
+在真正导入前再次向我展示题目和目标分类，得到确认后导入 Zotero 的
+“AI/物理信息阵列综合与波束赋形”，并只对没有 PDF 的条目执行一次“查找全文”。
+```
+
+为了最小化风险，第一次测试建议只选 1 篇、导入到专门的测试分类，并先关闭不需要的 Zotero 窗口。
+
+## 实际工作步骤
+
+1. Skill 调用 `literature-search-openalex`，返回题目、DOI、年份、OpenAlex 链接和开放获取状态。
+2. 你选择条目。
+3. Codex 打开 Citation Finder，核对真实输入控件后逐行输入题目；只有题目/DOI 匹配才导出 RIS。
+4. 运行校验：
+
+   ```powershell
+   python .agents/skills/openalex-ris-zotero/scripts/validate_ris.py "C:\Downloads\citations.ris" --json
+   ```
+
+5. Codex 展示导入预览并请求确认，然后使用 Zotero 的“文件 → 导入… → 文件”。Zotero 官方支持 RIS 导入，参见 [Importing standardized formats](https://www.zotero.org/support/kb/importing_standardized_formats)。
+6. 对没有 PDF、且有 DOI/URL 的父条目使用右键菜单“查找全文”。Zotero 会尝试 DOI/URL、开放获取副本，以及当前电脑可直接或通过 VPN 使用的机构权限；参见 Zotero 的 [PDF retrieval 说明](https://www.zotero.org/blog/improved-pdf-retrieval-with-unpaywall-integration/)。
+
+## Citation Finder 的已知限制
+
+截至 2026-08-21，`citation-finder.vercel.app` 会跳转到 `citation-finder.hubmed.org`。本次 Windows 测试中，页面标题和提示能显示，但输入区域没有水合成真实表单控件，因此无法可靠自动输入。
+
+Skill 的处理是：等待一次、刷新一次；仍无真实输入框就停止浏览器自动化，把精确题目交给用户手工粘贴，下载 RIS 后再继续。它不会猜按钮、无限重试，也不会偷偷换用别的文献服务。
+
+Citation Finder 历史上把参考文献解析为 PubMed 检索，相关说明见 [HubMed 论文](https://pmc.ncbi.nlm.nih.gov/articles/PMC1538859/)。因此，天线、物理等非生物医学题目即使页面正常，也可能匹配不到。这条路径适合验证流程，但不是通用工程文献 RIS 服务。
+
+## 权限与安全边界
+
+- 导入 RIS、创建分类、添加附件都会修改 Zotero 数据；skill 在导入前会再次确认目标和记录。
+- 不自动删除或合并重复条目。
+- 出现登录、验证码、机构认证、同意框或付费墙时交还给用户，不代填账号，不绕过访问控制。
+- 只有 Zotero 中实际出现新的 PDF/全文附件时，才报告“下载成功”。
+- `.gitignore` 默认排除 RIS、PDF、`.env` 和常见下载目录，防止把私人文献或凭据提交到仓库。
+
+## 目录
+
+```text
+.agents/skills/openalex-ris-zotero/
+├── SKILL.md
+├── agents/openai.yaml
+├── references/
+│   ├── workflow.md
+│   └── troubleshooting.md
+└── scripts/validate_ris.py
+```
+
+## 来源与许可
+
+- [OpenAI：Build skills](https://learn.chatgpt.com/docs/build-skills)
+- [OpenAlex API](https://developers.openalex.org/)
+- [Citation Finder](https://citation-finder.vercel.app/)
+- [HubMed: a web-based biomedical literature search interface](https://pmc.ncbi.nlm.nih.gov/articles/PMC1538859/)
+- [Zotero：导入标准格式](https://www.zotero.org/support/kb/importing_standardized_formats)
+- [Zotero：PDF retrieval](https://www.zotero.org/blog/improved-pdf-retrieval-with-unpaywall-integration/)
+
+本仓库的原创代码和说明采用 MIT License。它不包含 `literature-search-openalex`、OpenAlex 数据、Citation Finder、Zotero 或任何论文全文；这些外部项目、元数据和文章分别受其自身条款与许可约束。

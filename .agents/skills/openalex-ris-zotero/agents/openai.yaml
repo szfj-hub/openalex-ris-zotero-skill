@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenAlex RIS Zotero"
+  short_description: "Search papers, validate RIS, and hand off to Zotero"
+  default_prompt: "Use $openalex-ris-zotero to search OpenAlex, obtain and validate RIS through Citation Finder, then import approved records into Zotero and try Find Full Text."

@@ -1,0 +1,9 @@
+OpenAlex terms and paper-license notice
+Timestamp: 2026-08-21T15:43:47+08:00
+
+Before using OpenAlex, review the API terms at:
+https://developers.openalex.org/
+
+Always check the license of every paper or full-text file separately. Metadata,
+an open URL, or successful retrieval does not by itself grant permission to
+redistribute the article PDF.

@@ -1,0 +1,13 @@
+# Private literature and credentials must never be committed.
+*.ris
+*.pdf
+*.enw
+*.nbib
+.env
+.env.*
+downloads/
+work/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
