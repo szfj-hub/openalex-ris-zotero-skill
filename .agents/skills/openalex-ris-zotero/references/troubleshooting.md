@@ -1,37 +1,52 @@
 # Troubleshooting
 
-## Citation Finder shows a blank-looking box but typing does nothing
+## Crossref builder fails
 
-Inspect the DOM or accessibility tree. If the box is only a styled `div` and there are zero editable controls, the application has not hydrated. Wait once, reload once, then use the manual handoff in `workflow.md`. Coordinate clicking cannot type into a nonexistent control.
+Read the builder's JSON error. It deliberately leaves the destination untouched when the selected batch contains an HTTP failure, DOI mismatch, title mismatch, or ambiguous title-only result.
 
-Do not probe private JavaScript endpoints, guess undocumented APIs, or keep retrying indefinitely.
+- HTTP 404: verify the OpenAlex DOI. The DOI may use another registration agency; use the optional Citation Finder branch or skip and report it.
+- HTTP 429/5xx: keep the batch small and use the builder's bounded retries. Do not add or expose an API key.
+- Title mismatch: do not weaken matching merely to force output. Replace the candidate with another high-relevance result or report it unresolved.
+- Ambiguous title search: require DOI or more bibliographic evidence; do not select the first result blindly.
+
+## Citation Finder shows a visual box but typing does nothing
+
+Accessibility semantics may be incomplete, so a visible entry region may be tried once with the newest screenshot. Click, paste exact titles, and immediately verify that the text appears. If it does not, reload once and repeat at most once. Then stop this optional branch.
+
+Crossref-verified records remain usable; Citation Finder failure is no longer a blocker for them. Do not probe private JavaScript endpoints, guess buttons, or keep typing into an unchanged page.
 
 ## Citation Finder returns no match
 
-Check the exact title and DOI against OpenAlex. Try the complete citation only if the public UI supports it. The service is historically PubMed-oriented, so a general AI or computer-science paper may be outside its coverage. Report the limitation; do not fabricate an RIS record or silently switch services.
+Compare the exact title and DOI with OpenAlex. The service is historically PubMed-oriented, so general AI/computer-science titles may be outside its coverage. Report the unresolved title and keep only records verified through another permitted route.
 
-## The RIS file is missing or empty
+## RIS is missing, empty, or warning-bearing
 
-Check the browser's current download list and the exact download directory without scanning unrelated folders. Require a non-empty `.ris` file. Run `validate_ris.py`; do not import HTML renamed as RIS.
+Require a non-empty .ris file and run validate_ris.py. Do not import HTML renamed as RIS. L1-L4 fields can contain links or attachment paths; do not automatically open, import, or strip them. Sanitization requires a separate cleaned copy and explicit user approval.
 
-## RIS validation reports L1-L4 fields
+## Zotero target or element becomes stale
 
-These fields can carry links or attachment paths. Show the values to the user. Do not automatically import them, open them, or strip them in place. If the user approves sanitization, create a separate cleaned copy and preserve the original.
+Stop input immediately. Re-list apps/windows, select exactly one returned Zotero window by app identity and exact title, then reacquire state. Do not reuse prior handles, element indexes, screenshot IDs, coordinates, or focus observations.
 
-## Zotero capture is blank on Windows
+If a click appears ineffective, first check for a newly opened Import window, file picker, owned modal, or higher screenshot layer. Do not repeat the click while the outcome is unknown.
 
-Ask the user to restore Zotero, keep it on the active desktop, and leave it unobscured. A minimized app can produce a blank capture even though Zotero is running. Do not click guessed coordinates on a blank frame.
+## Zotero text goes to the wrong surface
 
-## Find Full Text is absent
+Reobserve and verify the focused edit control before typing. If a requested collection name is not visibly present after typing, cancel rather than creating a wrong or empty collection. Import to My Library only when that destination is within the user's request.
 
-Confirm that the selected row is a regular parent item, has a DOI or URL, and has no existing child PDF. Items with a PDF may show `Open PDF` instead. Feed items or unsupported item types can omit the command.
+## Import dialog closes without a result
 
-## Zotero cannot retrieve the PDF
+Dialog closure is not success. Require an explicit imported-count message or verify the expected count plus titles/DOIs in the destination. If neither signal exists, report import status as unknown and stop before full-text retrieval.
 
-First distinguish access from availability. Open-access copies may work on any network. Subscription-only PDFs require the current computer to have database permission through the campus network, an institution-approved VPN, or authorized off-campus access, and the institution must actually subscribe to that title. A browser-only web proxy may not help the Zotero desktop retrieval command.
+## Batch selection could include unrelated library items
 
-If access is missing or an institutional login is required, report `user action needed` and return control to the user. If access is active but Zotero still finds no file, report `not found`. Never bypass a paywall or ask the user for credentials in chat.
+Do not use Ctrl+A. Batch mode is allowed only when the current pane is verified to contain exactly the just-imported parents and Zotero reports the expected selected count. Otherwise isolate the imported set safely or use per-item processing.
+
+## Find Full Text is absent or retrieves nothing
+
+Confirm that the selected rows are regular parent items with DOI/URL values. Existing child PDFs may replace the command with Open PDF and should be recorded as already present.
+
+Open-access copies may work on any network. Subscription-only PDFs require the current computer to have legitimate database access through campus networking, an institution-approved VPN, or authorized off-campus access, and the institution must subscribe to the title. Report user action needed for access/login steps; otherwise report not found. Never bypass a paywall or request credentials in chat.
 
 ## OpenAlex returns 401 or 429
 
-Stop and follow the `literature-search-openalex` skill's credential path. Do not print, read, commit, or overwrite existing secret files. Reduce result size and retry only as permitted by that skill.
+Stop and follow the literature-search-openalex credential protocol. Do not print, read, commit, or overwrite secret files. Reduce result size and retry only as that skill permits.

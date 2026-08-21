@@ -1,121 +1,98 @@
 # Execution workflow
 
-Use these stages in order. A later stage must not erase uncertainty from an earlier one.
+Use these stages in order and stop at the user's requested endpoint. A later stage must not erase uncertainty from an earlier one.
 
 ## 1. Collect inputs
 
-Require only:
+Require only a search topic. Defaults:
 
-- Search query.
+- Maximum selected records: 5; never exceed 10 without an explicit count.
+- Destination when Zotero import is requested but unspecified: localized My Library/我的文库 root.
+- Complete-skill invocation: search, RIS, import, and full-text retrieval.
+- Explicit RIS-only request: search, RIS generation, validation, and file delivery only.
 
-Use these defaults without asking follow-up questions:
-
-- Maximum result count: 5, with a hard default cap of 10.
-- Optional year, author, topic, or open-access filter.
-- Destination collection: `OpenAlex - <topic> - YYYY-MM-DD`.
-- Run mode: complete search, RIS, import, and full-text retrieval automatically.
-
-Invoking this skill with a topic authorizes creation of that one destination collection, import of verified topic results, and one full-text attempt per imported item. It does not authorize renaming, merging, moving, or deleting unrelated library data.
+Do not create a collection unless the user requests one. Complete-workflow invocation authorizes only the verified import batch and one scoped full-text action; it does not authorize changing unrelated library data.
 
 ## 2. Search OpenAlex
 
-Invoke the installed `literature-search-openalex` skill. Use its bundled CLI rather than recreating its API calls. Keep the selected fields small:
+Invoke the installed literature-search-openalex skill and use its bundled CLI. Save JSON rather than reconstructing API calls. Request only:
 
-- `id`
-- `display_name`
-- `doi`
-- `publication_year`
-- `primary_location`
-- `open_access`
+- id
+- display_name
+- doi
+- publication_year
+- primary_location
+- open_access
 
-Build a numbered table for the final report. Preserve the canonical OpenAlex URL and DOI URL. If no DOI exists, mark it clearly because Citation Finder and Zotero retrieval will be less reliable.
+Use an overview page of 5-10 results. Automatically retain up to the requested count of strongly relevant titled records. Preserve exact OpenAlex URLs and DOI URLs; skip weak matches rather than asking the user to choose.
 
-Automatically keep up to 5 results, or the user's explicit count, that are strongly relevant to the topic and have enough metadata for matching. Prefer DOI-bearing records when relevance is comparable. Skip weak or ambiguous matches instead of asking the user to choose.
+Example shape:
 
-## 3. Use Citation Finder
+    uv run scripts/openalex_cli.py filter works --search "<topic>" --select "id,display_name,doi,publication_year,primary_location,open_access" --per-page 10 > openalex-results.json
 
-Open `https://citation-finder.vercel.app/` with Browser or Chrome control. A redirect to `https://citation-finder.hubmed.org/` is expected as of 2026-08-21; any other host requires user review.
+## 3. Build RIS from Crossref
 
-Before entering data:
+Run the main skill's dependency-free builder:
 
-1. Wait a few seconds for hydration.
-2. Inspect the live page for an editable `textarea` or input and at least one visible submit/advance action.
-3. If controls exist, paste one complete title or citation per line.
-4. Use only the labels actually visible on the page. Do not guess a button name or click an unverified coordinate.
-5. Compare returned title and DOI with the OpenAlex record.
-6. Select the page's RIS export only for verified matches.
+    python scripts/build_ris_from_openalex.py openalex-results.json citations.ris --limit 5
 
-After download, locate the new `.ris` file by its exact path. Do not scan unrelated personal folders or upload the file elsewhere.
+Behavior:
 
-If the interface never becomes actionable after one bounded wait and one reload, stop browser automation and report this recovery payload without asking a routine confirmation:
+- A DOI-bearing OpenAlex record is fetched through the public Crossref DOI singleton endpoint.
+- A DOI-missing record may be resolved through a bounded Crossref bibliographic-title search. Accept only one normalized title match, preferring the same publication year.
+- The OpenAlex and Crossref DOI/title must agree before a RIS record is written.
+- The batch is atomic: an ambiguous or mismatched selected record prevents creation/replacement of the output file.
+- The script prints a JSON report containing record count, exact titles, DOI values, OpenAlex URLs, Crossref URLs, resolution method, skips, and errors.
 
-```text
-Citation Finder 当前没有加载出可操作的输入框。请在浏览器中打开
-https://citation-finder.vercel.app/
-如需人工恢复，可把下面题目逐行粘贴进去，核对匹配结果后导出 RIS：
+Crossref requires no API key for this small public-metadata path. Respect its rate limits; do not increase the hard 10-record workflow cap.
 
-<one exact title per line>
-```
+## 4. Optional Citation Finder recovery
 
-Do not substitute a different citation service without explicit user approval. Citation Finder is historically backed by PubMed searches, so general AI or computer-science titles may legitimately return no match.
+Use Citation Finder only for records the Crossref builder cannot resolve, or when the user explicitly requests it. Open https://citation-finder.vercel.app/ with Browser/Chrome control; the public redirect to citation-finder.hubmed.org is acceptable.
 
-## 4. Validate RIS
+The site's accessibility semantics can be incomplete. Use this bounded visible-UI attempt:
+
+1. Wait once and inspect both screenshot and interactive state.
+2. If a visible citation-entry region exists, click it using the newest screenshot, paste exact titles one per line, and immediately verify that the pasted text is visibly present or otherwise reflected in fresh page state.
+3. Continue only when a visible action control exists and the result can be matched back to the OpenAlex title/DOI.
+4. Download RIS only for verified matches.
+
+If text does not appear, no action control exists, or results are ambiguous after one reload, stop this optional branch. Do not guess private endpoints, loop coordinates, or fabricate RIS. Keep already verified Crossref records and report unresolved titles separately.
+
+## 5. Validate RIS
 
 Run:
 
-```powershell
-python .agents/skills/openalex-ris-zotero/scripts/validate_ris.py "C:\path\to\download.ris" --json
-```
+    python scripts/validate_ris.py "C:\path\to\citations.ris" --json
 
-Accept only when:
+Require:
 
-- At least one complete `TY` ... `ER` record exists.
-- Record count matches the automatically selected set or any discrepancy is explained.
-- Each title and DOI matches an automatically selected OpenAlex record.
-- The validator reports no unreviewed `L1`-`L4` link/attachment fields.
+- At least one complete TY ... ER record.
+- Record count equals the builder/export report.
+- Every title and DOI maps to a selected OpenAlex record.
+- No unreviewed L1-L4 link/attachment fields.
 
-Exit code `0` means structurally valid with no warnings. Exit code `1` means invalid. Exit code `2` means valid but warning-bearing. Codes 1 and 2 block import for that RIS file; report the reason and do not wait for routine confirmation.
+Exit 0 is accepted. Exit 1 is invalid. Exit 2 contains warnings and blocks import until the warning is resolved. If the user requested RIS only, return the valid file now and do not open Zotero.
 
-## 5. Import into Zotero
+## 6. Import into Zotero
 
-Immediately before import, log:
+Read [zotero-computer-use.md](zotero-computer-use.md). Log the validated path, count, titles, destination, duplicate policy, and planned full-text action before UI mutation.
 
-- Exact RIS path.
-- Record count and titles.
-- Destination library/collection.
-- Duplicate policy: preserve and report; never auto-delete or merge.
-- Planned full-text action.
+Use Zotero's official File -> Import... -> file path. Re-list and reselect windows across transitions; never reuse stale window handles, element indexes, screenshot IDs, or coordinates. An explicit imported count or verified expected titles/DOIs in the library is required before reporting success.
 
-Continue automatically. The topic-based invocation is the authorization for these scoped mutations.
+## 7. Find full text
 
-With Computer Use:
+Open-access retrieval may work on any network. Subscription-only retrieval requires pre-existing institutional permission and a working campus/VPN/off-campus-access context.
 
-1. Bring exactly one Zotero Desktop window to the foreground.
-2. Use the user-named collection or create `OpenAlex - <topic> - YYYY-MM-DD`, then select it in the left pane.
-3. Use `File -> Import...`, select `A file`, choose the verified `.ris`, and complete the import dialog.
-4. Verify imported items by title and DOI. If Zotero creates a separate import collection, keep it and report the resulting location rather than performing unrequested cleanup.
-5. Preserve and report duplicate warnings; do not delete or merge pre-existing items.
+Prefer one batch Find Full Text action only when the current result pane is verified to contain exactly the imported parent records. Confirm the selected count after Ctrl+A. If the scope cannot be isolated, process the expected parents one at a time.
 
-## 6. Find full text
+Verify every result as:
 
-Access prerequisite: open-access retrieval may work on any network. Subscription-only retrieval requires the current computer to already be on the campus network or connected through an institution-approved VPN/authorized off-campus access method, and the institution must subscribe to the requested content. Do not ask for credentials or attempt to create or bypass access.
+- downloaded: a new PDF/full-text child is visible.
+- already present: a PDF/full-text child existed before retrieval.
+- not found: Zotero explicitly reports no file and no child appeared.
+- user action needed: login, CAPTCHA, consent, VPN, institutional access, or another user-only step appears.
 
-For each verified parent item:
+## 8. Report
 
-1. Expand the item. If a PDF/full-text child already exists, record `already present` and skip.
-2. Confirm the parent item has a DOI or URL.
-3. Right-click the parent item and invoke the visible localized command: `Find Full Text`, older `Find Available PDF`, or `查找全文`.
-4. Invoke it once, then wait for Zotero's visible status to settle.
-5. Expand the parent item again. A visible new PDF/full-text child is required for `downloaded`.
-
-If a publisher login, CAPTCHA, consent, VPN, or institutional-access step appears, return control to the user and record `user action needed`. State whether campus/VPN access appears to be missing or the publication may be outside the institution's subscription. If Zotero reports no file, record `not found`.
-
-## 7. Report
-
-Return a compact table:
-
-| Title | DOI | RIS | Zotero import | Full text |
-|---|---|---|---|---|
-| Exact title | DOI or none | matched/failed | imported/not imported | downloaded/already present/not found/user action needed |
-
-List all paper and OpenAlex URLs used. State the Citation Finder redirect or failure if it affected the run.
+Always include query, selected titles/DOIs, OpenAlex and paper URLs, RIS resolution method, validation status, and output path. Include Zotero destination, explicit imported count, duplicate observations, and per-item full-text status only for stages that ran.

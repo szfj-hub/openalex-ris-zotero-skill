@@ -1,66 +1,53 @@
 ---
 name: openalex-ris-zotero
-description: Given a research topic, search scholarly works with the installed literature-search-openalex skill, obtain and validate RIS through Citation Finder, import verified records into a visible local Zotero desktop library, and try Zotero Find Full Text without routine confirmation pauses. Use when the user explicitly requests this end-to-end literature intake workflow. Do not use to redistribute article PDFs, bypass paywalls, or modify unrelated Zotero data.
+description: Given a research topic, search with the bundled literature-search-openalex skill, build and validate a standard RIS file from verified Crossref metadata, optionally import it into local Zotero Desktop, and batch Find Full Text within a verified imported scope. Use for the full workflow or when the user requests only the OpenAlex-to-RIS stages. Do not use to redistribute PDFs, bypass access controls, or modify unrelated Zotero data.
 ---
 
 # OpenAlex RIS Zotero
 
-Run this as a staged, verifiable workflow. Read [references/workflow.md](references/workflow.md) before acting. Read [references/troubleshooting.md](references/troubleshooting.md) when a site or Zotero control is missing.
+Run only the stages the user requested. Read [references/workflow.md](references/workflow.md) before acting. Before controlling Zotero, also read [references/zotero-computer-use.md](references/zotero-computer-use.md). Read [references/troubleshooting.md](references/troubleshooting.md) when a source or control fails.
 
 ## Deployment rule
 
-When installing or deploying this workflow from `szfj-hub/openalex-ris-zotero-skill`, install both repository paths, not only this folder:
+When installing or deploying this workflow from szfj-hub/openalex-ris-zotero-skill, install both repository paths:
 
-- `.agents/skills/openalex-ris-zotero`
-- `.agents/skills/literature-search-openalex`
+- .agents/skills/openalex-ris-zotero
+- .agents/skills/literature-search-openalex
 
-Use the system `skill-installer` workflow and do not overwrite an existing skill directory. After installation, run `scripts/check_prerequisites.py`; the bundle is ready only when both skills, Python 3.10+, and `uv` are available. Newly installed skills become available on the next turn or after restarting/reopening Codex.
+Use the system skill-installer workflow and do not overwrite an existing skill directory. Run scripts/check_prerequisites.py; the bundle is ready only when both skills, build_ris_from_openalex.py, Python 3.10+, and uv are available. Newly installed skills become available on the next turn or after restarting/reopening Codex.
 
-## Preconditions
+## Preconditions and defaults
 
-- Require the bundled `literature-search-openalex` skill. Follow its CLI, credential, license, and source-reporting instructions exactly.
-- Require Browser or Chrome control for Citation Finder and Computer Use for Zotero.
-- Require Zotero Desktop to be installed, unlocked, visible, and on the active desktop.
-- For subscription-only full text, require the current computer to already have legitimate database access through the campus network, an institution-approved VPN, or authorized off-campus access. OpenAlex metadata, RIS handling, and open-access retrieval do not inherently require campus access.
-- Require only a research topic. Optional filters and a destination collection may be supplied, but do not ask for them when omitted.
-- Default to the first 5 high-relevance records that have enough metadata for the downstream steps. Never exceed 10 without an explicit count from the user.
-- Treat invocation with a topic as authorization to create one topic-named collection, import verified records, and try full-text retrieval for those records. Do not ask for routine selection or import confirmation.
+- Follow the bundled literature-search-openalex CLI, credential, license, and source-reporting rules exactly.
+- Require only a research topic. Optional filters, count, destination, and stopping stage may be supplied; do not ask for them when omitted.
+- Default to at most 5 high-relevance titled records. Never exceed 10 without an explicit count.
+- Build RIS directly from OpenAlex results plus public Crossref metadata. Browser control is optional and only used for an unresolved Citation Finder recovery.
+- Require the Computer Use skill and a targetable Zotero Desktop window only for requested Zotero stages.
+- When no Zotero destination is supplied, import into the localized My Library/我的文库 root and do not create a collection.
+- For subscription-only full text, the current computer must already have legitimate database access through campus networking, an institution-approved VPN, or authorized off-campus access. This workflow does not grant access.
 
-## Safety boundaries
+## Authorization and safety
 
-- Search and RIS download are read-only/inbound steps. Importing RIS and attaching retrieved files are the only library mutations authorized by invoking this workflow.
-- Before Zotero import, log the verified record count, titles, destination collection, and duplicate policy, then continue automatically.
+- Search, public metadata retrieval, RIS generation, and RIS validation are read-only/inbound.
+- A request for the complete workflow authorizes import of the verified batch and one Find Full Text action for that batch without routine confirmation. A request that stops at RIS does not authorize opening or changing Zotero.
+- Before Zotero import, log the verified RIS path, record count, titles, destination, and duplicate policy, then continue automatically within the requested scope.
 - Do not rename, move, merge, or delete pre-existing library data. Preserve and report suspected duplicates.
-- Never dismiss authentication, CAPTCHA, consent, publisher, or paywall dialogs on the user's behalf. Hand control to the user.
-- Never request institutional credentials in chat, bypass access controls, or imply that invoking this skill grants database permission. A campus connection does not guarantee that the institution subscribes to every publication.
-- Never use Sci-Hub, guessed private endpoints, or other paywall-bypass mechanisms.
-- Do not claim full-text success until a new PDF or full-text attachment is visibly present below the Zotero parent item.
-- Do not publish or commit RIS files, PDFs, Zotero database files, cookies, tokens, or local paths.
+- Never request institutional credentials in chat, automate authentication/CAPTCHA/consent/paywall dialogs, use paywall-bypass services, or imply that campus access guarantees a subscription.
+- Never report import or full-text success from a closed dialog or progress bar alone. Require the explicit verification signals defined in the references.
+- Do not publish or commit RIS/PDF files, Zotero databases, cookies, credentials, or local paths.
 
 ## Required stages
 
-1. Search with `literature-search-openalex` and build a compact candidate table containing title, DOI, year, OpenAlex URL, and open-access status.
-2. Automatically select up to 5 high-relevance records with usable metadata, or the user's requested count. Preserve exact titles and DOI values; skip weak or ambiguous matches and report them at the end.
-3. Open `https://citation-finder.vercel.app/`. Accept its current redirect only if the host is visibly `citation-finder.hubmed.org`.
-4. Confirm that a real editable control and a real action control exist before typing. Submit one selected citation or title per line and follow only visible, semantically identified controls.
-5. Match Citation Finder results back to title and DOI. Export RIS only for verified matches.
-6. Validate the downloaded file with `scripts/validate_ris.py`. Structural errors or attachment/link warnings are technical blockers: do not import the affected RIS and do not wait for a routine confirmation.
-7. If the user did not name a destination, create `OpenAlex - <topic> - YYYY-MM-DD` and continue automatically.
-8. Log the import preview, then import the verified RIS with Zotero's `File -> Import... -> A file` path. Do not delete suspected duplicates; report them.
-9. For each imported parent item without an existing PDF, invoke the visible context-menu command `Find Full Text`, `Find Available PDF`, or localized equivalent such as `查找全文` once.
-10. Verify each item and report one of: `downloaded`, `already present`, `not found`, or `user action needed`.
-
-## Citation Finder failure rule
-
-The site is historically PubMed-oriented and may not resolve general computer-science titles. It may also render a box without hydrating a real form control. After one bounded wait and one reload, if no actionable input/button exists, stop browser automation and report a technical blocker with the exact newline-separated titles. Do not ask for routine confirmation, invent buttons, loop indefinitely, or silently replace Citation Finder with another service. Resume only if a valid `.ris` file later becomes available.
+1. Search with literature-search-openalex; save compact JSON containing id, display_name, doi, publication_year, primary_location, and open_access.
+2. Automatically keep up to the requested count of high-relevance titled records.
+3. Run scripts/build_ris_from_openalex.py. It resolves DOI-bearing records through Crossref singleton metadata and may resolve a DOI-missing record by a unique title/year match. It writes nothing if any selected record is ambiguous or mismatched.
+4. Use Citation Finder only as an optional recovery for records the builder cannot verify. Its failure must not invalidate already verified Crossref records.
+5. Run scripts/validate_ris.py. Do not import a file with structural errors, unmatched titles/DOIs, count discrepancies, or unreviewed L1-L4 fields.
+6. If the user requested RIS only, return the validated .ris and stop.
+7. For Zotero import, follow [references/zotero-computer-use.md](references/zotero-computer-use.md), verify an explicit imported count and the resulting titles/DOIs.
+8. If full text was requested, batch the action only inside a verified scope containing exactly the imported parents. Otherwise use per-item fallback.
+9. Verify and report each full-text result as downloaded, already present, not found, or user action needed.
 
 ## Final report
 
-Include:
-
-- Search query and all OpenAlex/paper URLs used.
-- Automatically selected titles and DOI values.
-- Citation Finder outcome and RIS validation result.
-- Zotero destination and imported record count.
-- Per-item full-text status and any required user action.
-- A reminder that metadata or successful retrieval does not grant redistribution rights to a paper.
+Include the query, all OpenAlex/paper URLs used, selected titles and DOI values, RIS acquisition method and validation result, and the output path. Include Zotero destination/import count/full-text status only when those stages ran. Remind the user that metadata or retrieval does not grant PDF redistribution rights.

@@ -23,12 +23,19 @@ def main() -> int:
     skills_root = (args.skills_root or default_root).expanduser().resolve()
     orchestrator = skills_root / "openalex-ris-zotero" / "SKILL.md"
     openalex = skills_root / "literature-search-openalex" / "SKILL.md"
+    ris_builder = (
+        skills_root
+        / "openalex-ris-zotero"
+        / "scripts"
+        / "build_ris_from_openalex.py"
+    )
     uv_path = shutil.which("uv")
 
     checks = {
         "skills_root": str(skills_root),
         "openalex_ris_zotero": orchestrator.is_file(),
         "literature_search_openalex": openalex.is_file(),
+        "crossref_ris_builder": ris_builder.is_file(),
         "python_3_10_or_newer": sys.version_info >= (3, 10),
         "uv_available": uv_path is not None,
         "uv_path": uv_path,
@@ -38,6 +45,7 @@ def main() -> int:
         for key in (
             "openalex_ris_zotero",
             "literature_search_openalex",
+            "crossref_ris_builder",
             "python_3_10_or_newer",
             "uv_available",
         )

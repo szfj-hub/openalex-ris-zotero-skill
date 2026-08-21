@@ -1,4 +1,4 @@
 interface:
   display_name: "OpenAlex RIS Zotero"
-  short_description: "Automate OpenAlex, RIS, and Zotero full-text intake"
-  default_prompt: "Use $openalex-ris-zotero for the topic 'deep learning for medical image segmentation' and run the complete OpenAlex-to-RIS-to-Zotero workflow automatically."
+  short_description: "Build verified RIS from OpenAlex and optionally import to Zotero"
+  default_prompt: "Use $openalex-ris-zotero for the topic 'deep learning for medical image segmentation'; build and validate RIS through OpenAlex and Crossref, then run the requested Zotero stages automatically."
