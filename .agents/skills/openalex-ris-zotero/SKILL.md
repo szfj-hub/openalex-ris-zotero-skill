@@ -7,9 +7,18 @@ description: Given a research topic, search scholarly works with the installed l
 
 Run this as a staged, verifiable workflow. Read [references/workflow.md](references/workflow.md) before acting. Read [references/troubleshooting.md](references/troubleshooting.md) when a site or Zotero control is missing.
 
+## Deployment rule
+
+When installing or deploying this workflow from `szfj-hub/openalex-ris-zotero-skill`, install both repository paths, not only this folder:
+
+- `.agents/skills/openalex-ris-zotero`
+- `.agents/skills/literature-search-openalex`
+
+Use the system `skill-installer` workflow and do not overwrite an existing skill directory. After installation, run `scripts/check_prerequisites.py`; the bundle is ready only when both skills, Python 3.10+, and `uv` are available. Newly installed skills become available on the next turn or after restarting/reopening Codex.
+
 ## Preconditions
 
-- Require the `literature-search-openalex` skill. Follow its CLI, credential, license, and source-reporting instructions exactly.
+- Require the bundled `literature-search-openalex` skill. Follow its CLI, credential, license, and source-reporting instructions exactly.
 - Require Browser or Chrome control for Citation Finder and Computer Use for Zotero.
 - Require Zotero Desktop to be installed, unlocked, visible, and on the active desktop.
 - Require only a research topic. Optional filters and a destination collection may be supplied, but do not ask for them when omitted.

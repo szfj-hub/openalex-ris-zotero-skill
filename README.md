@@ -1,6 +1,6 @@
 # OpenAlex → Citation Finder → Zotero Codex Skill
 
-这是一个可公开分享的 Codex 工作流 skill：用户只需给出研究主题，它会调用已安装的 `literature-search-openalex`，自动选取最多 5 条高相关结果，再通过 [Citation Finder](https://citation-finder.vercel.app/) 获取 RIS，校验后导入本机 Zotero，最后对没有 PDF 的条目尝试“查找全文”。正常流程不设置人工选择或导入确认点。
+这是一个可公开分享的双-skill Codex 工作流：仓库同时包含主流程 `openalex-ris-zotero` 和检索依赖 `literature-search-openalex`。用户只需给出研究主题，它会自动选取最多 5 条高相关结果，再通过 [Citation Finder](https://citation-finder.vercel.app/) 获取 RIS，校验后导入本机 Zotero，最后对没有 PDF 的条目尝试“查找全文”。正常流程不设置人工选择或导入确认点。
 
 ```text
 OpenAlex 题目/DOI
@@ -23,24 +23,43 @@ Citation Finder 导出 RIS
 
 1. Codex Desktop，且可用 Browser/Chrome Control 与 Computer Use。
 2. Zotero Desktop 已安装；运行自动化时窗口必须恢复、可见，并位于当前 Windows 桌面。
-3. 已安装 `literature-search-openalex` skill。这个依赖没有包含在本仓库中；请从你获得该 skill 的可信来源单独安装，并自行检查其许可。
+3. 安装时必须同时部署仓库中的 `openalex-ris-zotero` 与 `literature-search-openalex`；后者来自 Google DeepMind `science-skills`，按 Apache-2.0 许可原样打包。
 4. Python 3.10+，仅用于本地 RIS 校验脚本。
 5. 使用 OpenAlex 前阅读 [OpenAlex API 文档与条款](https://developers.openalex.org/)。每篇论文的全文许可必须单独检查。
 
 ## 安装
 
-最简单的测试方式是克隆仓库，然后直接在 Codex 中打开仓库根目录。Codex 会发现 `.agents/skills/openalex-ris-zotero`：
+### 交给另一个 Codex 自动部署
+
+把仓库链接和下面这段话一起发给它：
+
+```text
+请部署 https://github.com/szfj-hub/openalex-ris-zotero-skill 。
+使用 $skill-installer，同时安装以下两个路径，不能只安装主 skill：
+1. .agents/skills/openalex-ris-zotero
+2. .agents/skills/literature-search-openalex
+安装后运行 openalex-ris-zotero/scripts/check_prerequisites.py，确认两个 SKILL.md、
+Python 3.10+ 和 uv 都可用。不要覆盖已有 skill，不要索取或复制 API Key。
+```
+
+Skill Installer 支持在同一次安装中传入多个仓库路径。若其中一个目录已经存在，让 Codex 只安装缺少的那个，避免安装器因目标目录存在而中止。安装完成后开始一个新对话回合；必要时重启或重新打开 Codex。
+
+### 克隆仓库使用
+
+克隆仓库，然后直接在 Codex 中打开仓库根目录。Codex 会发现 `.agents/skills` 下的两个 skill：
 
 ```powershell
 git clone https://github.com/szfj-hub/openalex-ris-zotero-skill.git
 cd openalex-ris-zotero-skill
 ```
 
-如果希望作为个人 skill 使用，可把整个目录复制到 `%USERPROFILE%\.agents\skills\openalex-ris-zotero`，然后重启 Codex：
+如果希望手动安装为个人 skill，请复制两个目录，然后运行前置条件检查：
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.agents\skills" | Out-Null
 Copy-Item -Recurse -Force ".\.agents\skills\openalex-ris-zotero" "$env:USERPROFILE\.agents\skills\"
+Copy-Item -Recurse -Force ".\.agents\skills\literature-search-openalex" "$env:USERPROFILE\.agents\skills\"
+python "$env:USERPROFILE\.agents\skills\openalex-ris-zotero\scripts\check_prerequisites.py"
 ```
 
 ## 推荐测试提示词
@@ -98,16 +117,26 @@ Citation Finder 历史上把参考文献解析为 PubMed 检索，相关说明�
 ├── references/
 │   ├── workflow.md
 │   └── troubleshooting.md
-└── scripts/validate_ris.py
+└── scripts/
+    ├── check_prerequisites.py
+    └── validate_ris.py
+.agents/skills/literature-search-openalex/
+├── SKILL.md
+├── references/
+└── scripts/openalex_cli.py
+third_party/
+├── google-deepmind-science-skills-APACHE-2.0.txt
+└── google-deepmind-science-skills-PROVENANCE.md
 ```
 
 ## 来源与许可
 
 - [OpenAI：Build skills](https://learn.chatgpt.com/docs/build-skills)
+- [Google DeepMind：science-skills](https://github.com/google-deepmind/science-skills)
 - [OpenAlex API](https://developers.openalex.org/)
 - [Citation Finder](https://citation-finder.vercel.app/)
 - [HubMed: a web-based biomedical literature search interface](https://pmc.ncbi.nlm.nih.gov/articles/PMC1538859/)
 - [Zotero：导入标准格式](https://www.zotero.org/support/kb/importing_standardized_formats)
 - [Zotero：PDF retrieval](https://www.zotero.org/blog/improved-pdf-retrieval-with-unpaywall-integration/)
 
-本仓库的原创代码和说明采用 MIT License。它不包含 `literature-search-openalex`、OpenAlex 数据、Citation Finder、Zotero 或任何论文全文；这些外部项目、元数据和文章分别受其自身条款与许可约束。
+本仓库的原创编排代码和说明采用 MIT License。`.agents/skills/literature-search-openalex` 来自 Google DeepMind `science-skills` 的固定提交 `0b42509800f49e6eb7809505d96e20a890ef99bd`，按 Apache-2.0 分发，详见 `third_party/`。仓库不包含 OpenAlex 数据、Citation Finder、Zotero 或任何论文全文；这些外部项目、元数据和文章分别受其自身条款与许可约束。
