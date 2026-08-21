@@ -98,6 +98,8 @@ With Computer Use:
 
 ## 6. Find full text
 
+Access prerequisite: open-access retrieval may work on any network. Subscription-only retrieval requires the current computer to already be on the campus network or connected through an institution-approved VPN/authorized off-campus access method, and the institution must subscribe to the requested content. Do not ask for credentials or attempt to create or bypass access.
+
 For each verified parent item:
 
 1. Expand the item. If a PDF/full-text child already exists, record `already present` and skip.
@@ -106,7 +108,7 @@ For each verified parent item:
 4. Invoke it once, then wait for Zotero's visible status to settle.
 5. Expand the parent item again. A visible new PDF/full-text child is required for `downloaded`.
 
-If a publisher login, CAPTCHA, consent, VPN, or institutional-access step appears, return control to the user and record `user action needed`. If Zotero reports no file, record `not found`.
+If a publisher login, CAPTCHA, consent, VPN, or institutional-access step appears, return control to the user and record `user action needed`. State whether campus/VPN access appears to be missing or the publication may be outside the institution's subscription. If Zotero reports no file, record `not found`.
 
 ## 7. Report
 

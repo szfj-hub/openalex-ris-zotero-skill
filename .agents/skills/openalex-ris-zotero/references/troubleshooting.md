@@ -28,7 +28,9 @@ Confirm that the selected row is a regular parent item, has a DOI or URL, and ha
 
 ## Zotero cannot retrieve the PDF
 
-Report `not found`. Zotero can use open-access copies and direct or VPN-based institutional access. A browser-only web proxy may not help the desktop retrieval command. Never bypass a paywall or ask the user for credentials in chat.
+First distinguish access from availability. Open-access copies may work on any network. Subscription-only PDFs require the current computer to have database permission through the campus network, an institution-approved VPN, or authorized off-campus access, and the institution must actually subscribe to that title. A browser-only web proxy may not help the Zotero desktop retrieval command.
+
+If access is missing or an institutional login is required, report `user action needed` and return control to the user. If access is active but Zotero still finds no file, report `not found`. Never bypass a paywall or ask the user for credentials in chat.
 
 ## OpenAlex returns 401 or 429
 

@@ -21,6 +21,7 @@ Use the system `skill-installer` workflow and do not overwrite an existing skill
 - Require the bundled `literature-search-openalex` skill. Follow its CLI, credential, license, and source-reporting instructions exactly.
 - Require Browser or Chrome control for Citation Finder and Computer Use for Zotero.
 - Require Zotero Desktop to be installed, unlocked, visible, and on the active desktop.
+- For subscription-only full text, require the current computer to already have legitimate database access through the campus network, an institution-approved VPN, or authorized off-campus access. OpenAlex metadata, RIS handling, and open-access retrieval do not inherently require campus access.
 - Require only a research topic. Optional filters and a destination collection may be supplied, but do not ask for them when omitted.
 - Default to the first 5 high-relevance records that have enough metadata for the downstream steps. Never exceed 10 without an explicit count from the user.
 - Treat invocation with a topic as authorization to create one topic-named collection, import verified records, and try full-text retrieval for those records. Do not ask for routine selection or import confirmation.
@@ -31,6 +32,7 @@ Use the system `skill-installer` workflow and do not overwrite an existing skill
 - Before Zotero import, log the verified record count, titles, destination collection, and duplicate policy, then continue automatically.
 - Do not rename, move, merge, or delete pre-existing library data. Preserve and report suspected duplicates.
 - Never dismiss authentication, CAPTCHA, consent, publisher, or paywall dialogs on the user's behalf. Hand control to the user.
+- Never request institutional credentials in chat, bypass access controls, or imply that invoking this skill grants database permission. A campus connection does not guarantee that the institution subscribes to every publication.
 - Never use Sci-Hub, guessed private endpoints, or other paywall-bypass mechanisms.
 - Do not claim full-text success until a new PDF or full-text attachment is visibly present below the Zotero parent item.
 - Do not publish or commit RIS files, PDFs, Zotero database files, cookies, tokens, or local paths.
