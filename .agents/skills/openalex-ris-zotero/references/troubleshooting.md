@@ -8,7 +8,7 @@ Do not probe private JavaScript endpoints, guess undocumented APIs, or keep retr
 
 ## Citation Finder returns no match
 
-Check the exact title and DOI against OpenAlex. Try the complete citation only if the public UI supports it. The service is historically PubMed-oriented, so an engineering or physics paper may be outside its coverage. Report the limitation; do not fabricate an RIS record or silently switch services.
+Check the exact title and DOI against OpenAlex. Try the complete citation only if the public UI supports it. The service is historically PubMed-oriented, so a general AI or computer-science paper may be outside its coverage. Report the limitation; do not fabricate an RIS record or silently switch services.
 
 ## The RIS file is missing or empty
 

@@ -1,13 +1,13 @@
 # OpenAlex → Citation Finder → Zotero Codex Skill
 
-这是一个可公开分享的 Codex 工作流 skill：先调用已安装的 `literature-search-openalex` 检索论文并让用户选题，再通过 [Citation Finder](https://citation-finder.vercel.app/) 获取 RIS，校验后导入本机 Zotero，最后对没有 PDF 的条目尝试“查找全文”。
+这是一个可公开分享的 Codex 工作流 skill：用户只需给出研究主题，它会调用已安装的 `literature-search-openalex`，自动选取最多 5 条高相关结果，再通过 [Citation Finder](https://citation-finder.vercel.app/) 获取 RIS，校验后导入本机 Zotero，最后对没有 PDF 的条目尝试“查找全文”。正常流程不设置人工选择或导入确认点。
 
 ```text
 OpenAlex 题目/DOI
-        ↓ 用户选择
+        ↓ 自动筛选高相关结果
 Citation Finder 导出 RIS
         ↓ 结构与题目校验
-用户确认 → Zotero 导入
+主题分类 → Zotero 自动导入
         ↓
 查找全文 → 下载成功 / 已存在 / 未找到 / 需人工登录
 ```
@@ -46,18 +46,23 @@ Copy-Item -Recurse -Force ".\.agents\skills\openalex-ris-zotero" "$env:USERPROFI
 ## 推荐测试提示词
 
 ```text
-使用 $openalex-ris-zotero 检索 “physics-informed antenna array synthesis”，
-先返回 5 条让我选择。选定后使用 Citation Finder 导出并校验 RIS；
-在真正导入前再次向我展示题目和目标分类，得到确认后导入 Zotero 的
-“AI/物理信息阵列综合与波束赋形”，并只对没有 PDF 的条目执行一次“查找全文”。
+使用 $openalex-ris-zotero，主题：deep learning for medical image segmentation。
+自动完成 OpenAlex 检索、Citation Finder RIS 导出与校验、Zotero 导入，
+并对没有 PDF 的条目执行一次“查找全文”；正常步骤无需向我确认。
 ```
 
-为了最小化风险，第一次测试建议只选 1 篇、导入到专门的测试分类，并先关闭不需要的 Zotero 窗口。
+也可以只写：
+
+```text
+使用 $openalex-ris-zotero，主题：图神经网络。
+```
+
+未指定数量时默认处理最多 5 条高相关记录；未指定分类时自动创建 `OpenAlex - <主题> - YYYY-MM-DD`。第一次测试建议先关闭不需要的 Zotero 窗口。
 
 ## 实际工作步骤
 
-1. Skill 调用 `literature-search-openalex`，返回题目、DOI、年份、OpenAlex 链接和开放获取状态。
-2. 你选择条目。
+1. Skill 调用 `literature-search-openalex`，获取题目、DOI、年份、OpenAlex 链接和开放获取状态。
+2. 自动保留最多 5 条高相关且元数据足够的记录；相关性不足或无法可靠匹配的记录跳过并在结尾报告。
 3. Codex 打开 Citation Finder，核对真实输入控件后逐行输入题目；只有题目/DOI 匹配才导出 RIS。
 4. 运行校验：
 
@@ -65,7 +70,7 @@ Copy-Item -Recurse -Force ".\.agents\skills\openalex-ris-zotero" "$env:USERPROFI
    python .agents/skills/openalex-ris-zotero/scripts/validate_ris.py "C:\Downloads\citations.ris" --json
    ```
 
-5. Codex 展示导入预览并请求确认，然后使用 Zotero 的“文件 → 导入… → 文件”。Zotero 官方支持 RIS 导入，参见 [Importing standardized formats](https://www.zotero.org/support/kb/importing_standardized_formats)。
+5. Codex 记录导入预览后直接使用 Zotero 的“文件 → 导入… → 文件”，不再停下来请求确认。Zotero 官方支持 RIS 导入，参见 [Importing standardized formats](https://www.zotero.org/support/kb/importing_standardized_formats)。
 6. 对没有 PDF、且有 DOI/URL 的父条目使用右键菜单“查找全文”。Zotero 会尝试 DOI/URL、开放获取副本，以及当前电脑可直接或通过 VPN 使用的机构权限；参见 Zotero 的 [PDF retrieval 说明](https://www.zotero.org/blog/improved-pdf-retrieval-with-unpaywall-integration/)。
 
 ## Citation Finder 的已知限制
@@ -74,11 +79,11 @@ Copy-Item -Recurse -Force ".\.agents\skills\openalex-ris-zotero" "$env:USERPROFI
 
 Skill 的处理是：等待一次、刷新一次；仍无真实输入框就停止浏览器自动化，把精确题目交给用户手工粘贴，下载 RIS 后再继续。它不会猜按钮、无限重试，也不会偷偷换用别的文献服务。
 
-Citation Finder 历史上把参考文献解析为 PubMed 检索，相关说明见 [HubMed 论文](https://pmc.ncbi.nlm.nih.gov/articles/PMC1538859/)。因此，天线、物理等非生物医学题目即使页面正常，也可能匹配不到。这条路径适合验证流程，但不是通用工程文献 RIS 服务。
+Citation Finder 历史上把参考文献解析为 PubMed 检索，相关说明见 [HubMed 论文](https://pmc.ncbi.nlm.nih.gov/articles/PMC1538859/)。因此，通用 AI 或计算机科学题目即使页面正常，也可能匹配不到。测试提示词使用医学影像深度学习，是为了提高进入 PubMed 覆盖范围的概率；这条路径仍不是通用 RIS 服务。
 
 ## 权限与安全边界
 
-- 导入 RIS、创建分类、添加附件都会修改 Zotero 数据；skill 在导入前会再次确认目标和记录。
+- 用户以主题调用该 skill，即视为授权它创建一个主题分类、导入经过校验的记录，并对这些记录尝试一次全文获取；正常流程不会再次确认。
 - 不自动删除或合并重复条目。
 - 出现登录、验证码、机构认证、同意框或付费墙时交还给用户，不代填账号，不绕过访问控制。
 - 只有 Zotero 中实际出现新的 PDF/全文附件时，才报告“下载成功”。

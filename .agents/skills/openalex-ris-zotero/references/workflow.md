@@ -4,15 +4,18 @@ Use these stages in order. A later stage must not erase uncertainty from an earl
 
 ## 1. Collect inputs
 
-Record:
+Require only:
 
 - Search query.
-- Maximum candidate count: default 5, hard default cap 10.
-- Optional year, author, topic, or open-access filter.
-- Selected Zotero collection, if any.
-- Whether the user authorizes import and full-text retrieval now or wants a preview first.
 
-If the user has not named a destination, import to a new collection only after asking. A safe suggested name is `OpenAlex YYYY-MM-DD`, but never create it silently.
+Use these defaults without asking follow-up questions:
+
+- Maximum result count: 5, with a hard default cap of 10.
+- Optional year, author, topic, or open-access filter.
+- Destination collection: `OpenAlex - <topic> - YYYY-MM-DD`.
+- Run mode: complete search, RIS, import, and full-text retrieval automatically.
+
+Invoking this skill with a topic authorizes creation of that one destination collection, import of verified topic results, and one full-text attempt per imported item. It does not authorize renaming, merging, moving, or deleting unrelated library data.
 
 ## 2. Search OpenAlex
 
@@ -25,9 +28,9 @@ Invoke the installed `literature-search-openalex` skill. Use its bundled CLI rat
 - `primary_location`
 - `open_access`
 
-Present a numbered table. Preserve the canonical OpenAlex URL and DOI URL. If no DOI exists, mark it clearly because Citation Finder and Zotero retrieval will be less reliable.
+Build a numbered table for the final report. Preserve the canonical OpenAlex URL and DOI URL. If no DOI exists, mark it clearly because Citation Finder and Zotero retrieval will be less reliable.
 
-Do not choose a paper merely because it ranked first if multiple candidates are plausible. Ask the user to choose by number.
+Automatically keep up to 5 results, or the user's explicit count, that are strongly relevant to the topic and have enough metadata for matching. Prefer DOI-bearing records when relevance is comparable. Skip weak or ambiguous matches instead of asking the user to choose.
 
 ## 3. Use Citation Finder
 
@@ -44,17 +47,17 @@ Before entering data:
 
 After download, locate the new `.ris` file by its exact path. Do not scan unrelated personal folders or upload the file elsewhere.
 
-If the interface never becomes actionable after one bounded wait and one reload, use the manual handoff text below and stop browser automation:
+If the interface never becomes actionable after one bounded wait and one reload, stop browser automation and report this recovery payload without asking a routine confirmation:
 
 ```text
 Citation Finder 当前没有加载出可操作的输入框。请在浏览器中打开
 https://citation-finder.vercel.app/
-把下面题目逐行粘贴进去，核对匹配结果后导出 RIS。下载完成后告诉我 RIS 文件路径：
+如需人工恢复，可把下面题目逐行粘贴进去，核对匹配结果后导出 RIS：
 
 <one exact title per line>
 ```
 
-Do not substitute a different citation service without explicit user approval. Citation Finder is historically backed by PubMed searches, so non-biomedical titles may legitimately return no match.
+Do not substitute a different citation service without explicit user approval. Citation Finder is historically backed by PubMed searches, so general AI or computer-science titles may legitimately return no match.
 
 ## 4. Validate RIS
 
@@ -67,31 +70,31 @@ python .agents/skills/openalex-ris-zotero/scripts/validate_ris.py "C:\path\to\do
 Accept only when:
 
 - At least one complete `TY` ... `ER` record exists.
-- Record count matches the user's selection or any discrepancy is explained.
-- Each title and DOI matches the selected OpenAlex record.
+- Record count matches the automatically selected set or any discrepancy is explained.
+- Each title and DOI matches an automatically selected OpenAlex record.
 - The validator reports no unreviewed `L1`-`L4` link/attachment fields.
 
-Exit code `0` means structurally valid with no warnings. Exit code `1` means invalid. Exit code `2` means valid but warning-bearing; show warnings and pause for review.
+Exit code `0` means structurally valid with no warnings. Exit code `1` means invalid. Exit code `2` means valid but warning-bearing. Codes 1 and 2 block import for that RIS file; report the reason and do not wait for routine confirmation.
 
 ## 5. Import into Zotero
 
-Immediately before import, summarize:
+Immediately before import, log:
 
 - Exact RIS path.
 - Record count and titles.
 - Destination library/collection.
-- Duplicate policy: retain and report; never auto-delete or merge.
+- Duplicate policy: preserve and report; never auto-delete or merge.
 - Planned full-text action.
 
-Obtain approval if the current request did not already authorize those exact targets.
+Continue automatically. The topic-based invocation is the authorization for these scoped mutations.
 
 With Computer Use:
 
 1. Bring exactly one Zotero Desktop window to the foreground.
-2. Confirm the intended library and collection in the left pane.
+2. Use the user-named collection or create `OpenAlex - <topic> - YYYY-MM-DD`, then select it in the left pane.
 3. Use `File -> Import...`, select `A file`, choose the verified `.ris`, and complete the import dialog.
-4. Verify imported items by title and DOI. If Zotero offers a new collection, use it only if approved.
-5. Do not resolve duplicate warnings by deletion or merge without a separate instruction.
+4. Verify imported items by title and DOI. If Zotero creates a separate import collection, keep it and report the resulting location rather than performing unrequested cleanup.
+5. Preserve and report duplicate warnings; do not delete or merge pre-existing items.
 
 ## 6. Find full text
 
